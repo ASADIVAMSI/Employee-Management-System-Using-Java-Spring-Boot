@@ -1,0 +1,46 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Employee Manager</title>
+<style>
+body{font-family:Arial,sans-serif;background:#f1f5fb;color:#183153;margin:0;padding:28px}main{max-width:1000px;margin:auto}h1{color:#174ea6}.card{background:#fff;padding:22px;border-radius:12px;box-shadow:0 3px 14px #173b8318;margin:18px 0}form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}label{font-size:14px;font-weight:bold}input{display:block;width:100%;box-sizing:border-box;padding:10px;margin-top:5px;border:1px solid #bdc9db;border-radius:6px}button{border:0;border-radius:6px;padding:10px 15px;background:#2363d1;color:white;cursor:pointer;font-weight:bold}button:hover{background:#174ea6}.secondary{background:#66758a}.delete{background:#c63737}table{width:100%;border-collapse:collapse}th{background:#2363d1;color:white;text-align:left}td,th{padding:12px;border-bottom:1px solid #dce5f0}tbody tr:nth-child(even){background:#edf4ff}.actions{display:flex;gap:7px}.note,#message{color:#53657d}.tablewrap{overflow-x:auto}@media(max-width:600px){body{padding:14px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Employee Manager</h1>
+<p>Use this page to add, view, edit, or remove employees.</p>
+<section class="card">
+<h2 id="formTitle">Add an employee</h2>
+<form id="employeeForm">
+<label>First name<input name="firstName" required></label>
+<label>Last name<input name="lastName" required></label>
+<label>Date of birth<input name="dateOfBirth" type="date" required></label>
+<label>Email<input name="emailAddress" type="email" required></label>
+<label>Password<input name="loginPassword" type="password" required></label>
+<div style="align-self:end"><button id="saveButton" type="submit">Add employee</button> <button id="cancelButton" class="secondary" type="button" hidden>Cancel</button></div>
+</form>
+<p class="note">When editing, enter a password to save the employee details.</p>
+<p id="message" role="status"></p>
+</section>
+<section class="card">
+<h2>Employee list</h2>
+<div class="tablewrap"><table><thead><tr><th>ID</th><th>Name</th><th>Date of birth</th><th>Email</th><th>Actions</th></tr></thead><tbody id="rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div>
+</section>
+</main>
+<script>
+const api='/api/employee', form=document.getElementById('employeeForm'), rows=document.getElementById('rows'), message=document.getElementById('message');
+let employees=[], editingId=null;
+function safe(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function load(){try{const r=await fetch(api);if(!r.ok)throw Error('Could not load employees');employees=await r.json();rows.innerHTML=employees.length?employees.map(e=>`<tr><td>${safe(e.employeeId)}</td><td>${safe(e.firstName)} ${safe(e.lastName)}</td><td>${safe(e.dateOfBirth)}</td><td>${safe(e.emailAddress==='null'?'—':e.emailAddress)}</td><td><div class="actions"><button type="button" onclick="editEmployee(${Number(e.employeeId)})">Edit</button><button class="delete" type="button" onclick="deleteEmployee(${Number(e.employeeId)})">Delete</button></div></td></tr>`).join(''):'<tr><td colspan="5">No employees yet. Add one using the form above.</td></tr>'}catch(e){rows.innerHTML=`<tr><td colspan="5">${safe(e.message)}. Check that the app is running.</td></tr>`}}
+function editEmployee(id){const e=employees.find(x=>x.employeeId===id);if(!e)return;editingId=id;for(const k of ['firstName','lastName','dateOfBirth','emailAddress'])form.elements[k].value=e[k]||'';form.elements.loginPassword.value='';document.getElementById('formTitle').textContent='Edit employee #'+id;document.getElementById('saveButton').textContent='Save changes';document.getElementById('cancelButton').hidden=false;form.elements.loginPassword.focus()}
+function resetForm(){editingId=null;form.reset();document.getElementById('formTitle').textContent='Add an employee';document.getElementById('saveButton').textContent='Add employee';document.getElementById('cancelButton').hidden=true}
+document.getElementById('cancelButton').onclick=resetForm;
+form.onsubmit=async event=>{event.preventDefault();const data=Object.fromEntries(new FormData(form));const url=editingId?`${api}/${editingId}`:api;try{const r=await fetch(url,{method:editingId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});if(!r.ok)throw Error(await r.text()||`Request failed (${r.status})`);message.textContent=editingId?'Employee updated successfully.':'Employee added successfully.';resetForm();await load()}catch(e){message.textContent='Could not save: '+e.message}};
+async function deleteEmployee(id){if(!confirm('Delete employee #'+id+'?'))return;try{const r=await fetch(`${api}/${id}`,{method:'DELETE'});if(!r.ok)throw Error(await r.text()||`Request failed (${r.status})`);message.textContent='Employee deleted.';await load()}catch(e){message.textContent='Could not delete: '+e.message}}
+load();
+</script>
+</body>
+</html>
